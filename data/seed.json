@@ -1,0 +1,20 @@
+{
+  "orders": {
+    "A1001": {"order_id":"A1001","customer_id":"C01","customer_tier":"普通","items":[{"id":"I01","name":"旅行收纳包"}],"paid_amount":"80.00","cost":"45.00","shipping_fee":"10.00","currency":"USD"},
+    "A1002": {"order_id":"A1002","customer_id":"C02","customer_tier":"普通","items":[{"id":"I02","name":"便携咖啡杯"},{"id":"I03","name":"保温杯套"}],"paid_amount":"60.00","cost":"30.00","shipping_fee":"8.00","currency":"USD"},
+    "A1003": {"order_id":"A1003","customer_id":"C03","customer_tier":"VIP","items":[{"id":"I04","name":"桌面氛围灯"}],"paid_amount":"100.00","cost":"60.00","shipping_fee":"0.00","currency":"USD"},
+    "A1004": {"order_id":"A1004","customer_id":"C04","customer_tier":"普通","items":[{"id":"I05","name":"运动背包"}],"paid_amount":"50.00","cost":"25.00","shipping_fee":"5.00","currency":"USD"}
+  },
+  "packages": {
+    "A1001":[{"package_id":"P01","order_id":"A1001","item_ids":["I01"],"carrier":"Demo Express","tracking_no":"DEMO1001","shipped_at":"2026-11-08T12:00:00+08:00","status":"in_transit","events":[{"at":"2026-11-08T12:00:00+08:00","text":"仓库交运"},{"at":"2026-11-16T12:00:00+08:00","text":"离开国际转运中心，此后无更新"}],"estimated_delivery":null}],
+    "A1002":[{"package_id":"P02","order_id":"A1002","item_ids":["I02"],"carrier":"Demo Express","tracking_no":"DEMO1002A","shipped_at":"2026-11-18T12:00:00+08:00","status":"delivered","events":[{"at":"2026-11-18T12:00:00+08:00","text":"仓库交运"},{"at":"2026-11-27T14:00:00+08:00","text":"包裹已妥投"}],"estimated_delivery":null},{"package_id":"P03","order_id":"A1002","item_ids":["I03"],"carrier":"Demo Postal","tracking_no":"DEMO1002B","shipped_at":"2026-11-20T12:00:00+08:00","status":"in_transit","events":[{"at":"2026-11-20T12:00:00+08:00","text":"拆单包裹交运"},{"at":"2026-11-28T09:00:00+08:00","text":"抵达当地转运中心"}],"estimated_delivery":"2026-11-30（模拟预测，并非保证）"}],
+    "A1003":[{"package_id":"P04","order_id":"A1003","item_ids":["I04"],"carrier":"Demo Express","tracking_no":"DEMO1003","shipped_at":"2026-11-18T12:00:00+08:00","status":"delivered","events":[{"at":"2026-11-26T12:00:00+08:00","text":"已妥投"}],"estimated_delivery":null}],
+    "A1004":[{"package_id":"P05","order_id":"A1004","item_ids":["I05"],"carrier":"Demo Postal","tracking_no":"DEMO1004","shipped_at":"2026-11-15T12:00:00+08:00","status":"delivered","events":[{"at":"2026-11-27T12:00:00+08:00","text":"系统显示已妥投，客户表示未收到"}],"estimated_delivery":null}]
+  },
+  "tickets": {
+    "A1001":{"ticket_id":"T01","order_id":"A1001","channel":"订单部协同表","issue_type":"logistics_stalled","message":"物流停滞，请核查索赔资格","evidence":["轨迹快照 DEMO1001"],"history":[],"collaboration_note":"订单部标记待跟进"},
+    "A1002":{"ticket_id":"T02","order_id":"A1002","channel":"站内信","issue_type":"tracking_question","message":"收到一个包裹，另一个在哪？","evidence":[],"history":[],"collaboration_note":"两个商品分仓发货"},
+    "A1003":{"ticket_id":"T03","order_id":"A1003","channel":"邮件","issue_type":"damaged","message":"灯罩损坏，要求退款","evidence":["演示图片核实结论：灯罩破损，商品与订单一致"],"history":[{"ticket_id":"H03","summary":"一次配送咨询，已解决"}],"collaboration_note":"VIP 客户，优先提出合理挽留方案"},
+    "A1004":{"ticket_id":"T04","order_id":"A1004","channel":"站内信","issue_type":"delivered_not_received","message":"显示签收但没有收到","evidence":[],"history":[],"collaboration_note":"需要签收凭证及收货地址核实"}
+  }
+}

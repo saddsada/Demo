@@ -1,0 +1,6 @@
+{
+  "version":"demo-1.0",
+  "logistics_stalled":{"rule_id":"DEMO-CLAIM-01","min_shipped_days":15,"min_stale_days":10,"cap":"100.00"},
+  "delivered_not_received":{"rule_id":"DEMO-DNR-01"},
+  "damaged":{"rule_id":"DEMO-COMPLAINT-01","paid_fraction":"0.20","profit_fraction":"0.50"}
+}
