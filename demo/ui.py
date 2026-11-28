@@ -6,6 +6,7 @@ import streamlit as st
 from demo import config
 from demo.agent import run_agent
 from demo.business import clear_conversation, execute_action, new_state
+from demo.presentation import e, empty, header, heading, html, package_card, style
 
 SCENARIOS = {
     '物流咨询 · A1002': ('A1002', '订单 A1002 收到一个包裹，另一个在哪？', '识别拆单发货，逐个解释包裹状态。'),
@@ -39,10 +40,10 @@ def queue_prompt(prompt):
 
 
 def evidence_cards(state):
+    heading('02', '查询与判断依据', '订单、物流、规则，来自 Agent 的实际工具查询')
     if not state['evidence']:
-        st.info('开始体验后，这里会展示 Agent 实际查到的订单、物流和判断依据。')
+        empty('◎', '等待第一条查询', '选择一个场景，点击「一键体验」。Agent 查到的订单、包裹轨迹与判断依据会展示在这里。')
         return
-    st.subheader('查询证据')
     for key, data in state['evidence'].items():
         order_id, tool = key.split(':', 1)
         with st.expander(f'{order_id} · {TOOL_NAMES.get(tool, tool)}', expanded=tool in ('get_tracking', 'evaluate_policy')):
@@ -53,10 +54,7 @@ def evidence_cards(state):
             elif tool == 'get_tracking':
                 for package in data['packages']:
                     names = {i['id']: i['name'] for i in state['data']['orders'][order_id]['items']}
-                    st.markdown(f"**{package['tracking_no']} · {'已妥投' if package['status'] == 'delivered' else '运输中'}**")
-                    st.caption(f"{package['carrier']} · 商品：" + '、'.join(names.get(i, i) for i in package['item_ids']))
-                    for event in package['events']:
-                        st.write(f"{event['at'][:16].replace('T', ' ')} — {event['text']}")
+                    package_card(package, [names.get(i, i) for i in package['item_ids']])
                     if package['estimated_delivery']:
                         st.info('预计送达：' + package['estimated_delivery'])
             elif tool == 'get_ticket_context':
@@ -66,12 +64,13 @@ def evidence_cards(state):
                 for item in data['history']:
                     st.caption(f"历史工单 {item['ticket_id']}：{item['summary']}")
             elif tool == 'evaluate_policy':
-                st.write(f"**{data['rule_id']}** · {data['rule_version']}")
+                html(f'<div class="package-heading"><strong>{e(data["rule_id"])}</strong>'
+                     f'<span class="pill {"green" if data["eligible"] else "amber"}">{"条件满足" if data["eligible"] else "待进一步核实"}</span></div>')
+                html(f'<div class="policy-number"><small>规则上限 USD</small> {e(data["max_amount"])}</div>')
                 st.write(data['reason'])
-                st.write(f"规则上限：USD {data['max_amount']} · {'条件满足' if data['eligible'] else '暂不满足赔付条件'}")
                 if data['missing_evidence']:
                     st.warning('待补充：' + '、'.join(data['missing_evidence']))
-                st.caption('证据引用：' + ('；'.join(data['evidence_refs']) or '暂无'))
+                st.caption(data['rule_version'] + ' · 证据引用：' + ('；'.join(data['evidence_refs']) or '暂无'))
 
 
 def complaint_progress(state):
@@ -86,7 +85,8 @@ def complaint_progress(state):
               ('挽留话术', any(d['action_type'] == 'partial_refund' for d in drafts)),
               ('模拟执行', bool(records)), ('复盘摘要', bool(records))]
     st.subheader('客诉处理进度')
-    st.write(' · '.join(('✓ ' if complete else '○ ') + name for name, complete in stages))
+    steps = ''.join(f'<span class="progress-step {"done" if complete else ""}">{"✓" if complete else "○"} {e(name)}</span>' for name, complete in stages)
+    html(f'<div class="progress-track">{steps}</div>')
     st.caption('挽留节点表示已生成沟通方案，不表示客户接受；客户反馈保持待跟进。')
 
 
@@ -94,18 +94,20 @@ def draft_cards(state, busy):
     pending = [d for d in state['drafts'].values() if d['status'] in ('待确认', '待人工审批')]
     if not pending:
         return
-    st.subheader('待处理方案')
+    heading('03', '待处理方案', '先核对依据与沟通内容，再确认模拟执行')
     for draft in pending:
-        with st.container(border=True):
-            st.markdown(f"### {ACTION_NAMES[draft['action_type']]} · {draft['order_id']}")
-            st.write(f"USD {draft['amount']} · {draft['status']}")
+        with st.container(key='proposal_' + draft['draft_id']):
+            html(f'<div class="proposal-heading"><div><h3>{e(ACTION_NAMES[draft["action_type"]])}</h3><small>订单 {e(draft["order_id"])}</small></div>'
+                 f'<span class="pill {"amber" if draft["status"] == "待人工审批" else "green"}">{e(draft["status"])}</span></div>'
+                 f'<div class="proposal-amount"><small>USD</small>{e(draft["amount"])}</div>')
             st.caption(f"依据：{draft['rule_id']} · " + '；'.join(draft['evidence_refs']))
-            st.markdown('**客户沟通草稿**')
-            st.write(draft['reply'])
+            with st.container(key='reply_' + draft['draft_id']):
+                st.caption('客户沟通草稿')
+                st.write(draft['reply'])
             if draft['status'] == '待人工审批':
                 st.warning('该方案需要人工审批，本 Demo 不提供越权执行入口。')
             if st.button('确认模拟执行', key='confirm_' + draft['draft_id'], type='primary',
-                         disabled=busy or draft['status'] != '待确认'):
+                         disabled=busy or draft['status'] != '待确认', width='stretch'):
                 outcome = execute_action(state, draft['draft_id'], confirmed=True)
                 st.session_state.notice = (outcome['message'] or outcome['data']['status'] + '，回执 ' + outcome['data']['receipt']) if outcome['ok'] else outcome['message']
                 st.rerun()
@@ -116,11 +118,7 @@ def draft_cards(state, busy):
 
 def main():
     st.set_page_config(page_title='售后 Agent 工作台', page_icon='📦', layout='centered')
-    st.markdown('''<style>
-    .block-container {max-width: 850px; padding-top: 2rem; padding-bottom: 4rem;}
-    h1 {letter-spacing: -.04em;} .stButton button {min-height: 44px;}
-    @media(max-width: 600px) {.block-container {padding-left: 1rem; padding-right: 1rem;} h1 {font-size: 1.9rem;}}
-    </style>''', unsafe_allow_html=True)
+    style()
     if 'demo' not in st.session_state:
         st.session_state.demo = new_state()
         st.session_state.busy = False
@@ -129,24 +127,29 @@ def main():
     state = st.session_state.demo
     settings = config.load_config()
     busy = st.session_state.busy
-    st.caption('CROSS-BORDER SUPPORT / INTERACTIVE DEMO')
-    st.title('售后 Agent 工作台')
-    st.write('从一个问题，到有依据的处理方案。')
-    st.info('真实 AI 工具调用 · 模拟订单与政策 · 所有索赔、退款和回复仅在本次会话中模拟，不操作真实业务。')
-    st.caption('演示业务日期：2026-11-28 12:00（UTC+8） · 刷新或重新连接后，记录可能重置。')
-    selected = st.selectbox('选择演示场景', list(SCENARIOS), key='scenario', on_change=switch_scenario, disabled=busy)
-    order_id, example, description = SCENARIOS[selected]
-    st.write(description)
-    st.caption(f"当前案例订单：{order_id} · 已使用 {state['question_count']}/20 次提问")
-    st.markdown(f'> {example}')
+    header(state, bool(settings['api_key']))
     unavailable = not settings['api_key'] or state['question_count'] >= 20
-    if not settings['api_key']:
-        st.warning('模型暂未配置，请联系演示者完成服务端配置。你可以先查看场景说明。')
-    st.button('一键体验', key='try_demo', type='primary', disabled=busy or unavailable,
-              on_click=queue_prompt, args=(example,))
-    st.button('重置演示', key='reset_demo', disabled=busy, on_click=reset_demo)
+    with st.container(key='launchpad'):
+        heading('01', '开始一次处理', '选择业务场景，或者在下方直接输入你的问题')
+        selected = st.selectbox('选择演示场景', list(SCENARIOS), key='scenario', on_change=switch_scenario, disabled=busy)
+        order_id, example, description = SCENARIOS[selected]
+        html(f'<div class="scenario-note"><span class="scenario-icon" aria-hidden="true">◇</span><div>'
+             f'<strong>{e(description)}</strong><p>当前案例订单 {e(order_id)} · 支持继续追问</p></div></div>')
+        html(f'<div class="prompt-example"><small>试试这样问</small><p>{e(example)}</p></div>')
+        if not settings['api_key']:
+            st.warning('模型暂未配置，请联系演示者完成服务端配置。你可以先查看场景说明。')
+        start_col, reset_col = st.columns([2, 1])
+        with start_col:
+            st.button('一键体验', key='try_demo', type='primary', disabled=busy or unavailable,
+                      on_click=queue_prompt, args=(example,), width='stretch')
+        with reset_col:
+            st.button('重置演示', key='reset_demo', disabled=busy, on_click=reset_demo, width='stretch')
+        html('<div class="workspace-hint"><strong>模拟业务演示</strong> · 订单与政策为样例。索赔、退款和回复仅在本次会话模拟，不操作真实业务。</div>')
+    html('<div class="section-spacer"></div>')
     if st.session_state.notice:
         st.success(st.session_state.notice)
+    if state['chat']:
+        st.subheader('与 Agent 协作')
     for message in state['chat']:
         with st.chat_message(message['role']):
             st.markdown(message['content'])
@@ -184,14 +187,15 @@ def main():
     evidence_cards(state)
     complaint_progress(state)
     draft_cards(state, busy)
-    st.subheader('本次售后记录')
+    html('<div class="section-spacer"></div>')
+    heading('✓', '本次售后记录', '每一笔模拟处理，都有对应回执')
     if not state['records']:
-        st.caption('还没有执行记录。生成方案并确认后，模拟回执会出现在这里。')
+        empty('▤', '还没有执行记录', '处理方案经你确认后，回执与跟进摘要会保存在这里。')
     for record in reversed(state['records']):
-        with st.container(border=True):
-            st.write(f"**{record['order_id']} · {ACTION_NAMES[record['action_type']]}**")
-            st.write(f"{record['status']} · USD {record['amount']} · {record['receipt']}")
+        with st.container(key='record_' + record['record_id']):
+            html(f'<div class="record-heading"><strong>{e(record["order_id"])} · {e(ACTION_NAMES[record["action_type"]])}</strong>'
+                 f'<span class="pill green">{e(record["status"])}</span></div>')
+            st.write(f"USD {record['amount']} · {record['receipt']}")
             st.caption(record['summary'])
             st.caption('客户反馈：' + record['customer_feedback'])
-    st.divider()
-    st.caption('体验提示：先查物流，再做索赔，最后处理客诉。也可以追问“如果客户坚持全额退款呢？”')
+    html('<div class="footer-note"><span>业务日期 2026-11-28 · UTC+8</span><span>会话数据临时保存 · 刷新或重连可能重置</span></div>')
